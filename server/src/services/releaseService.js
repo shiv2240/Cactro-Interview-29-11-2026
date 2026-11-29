@@ -121,12 +121,10 @@ export function createReleaseService(repo = releaseRepository) {
       const validId = validateUuid(id, 'id');
       const normalizedInfo = normalizeAdditionalInfo(additionalInfo);
 
-      const existing = await repo.findById(validId);
-      if (!existing) {
+      const updated = await repo.updateAdditionalInfo(validId, normalizedInfo);
+      if (!updated) {
         throw notFoundError(`Release with id "${validId}" was not found.`);
       }
-
-      const updated = await repo.updateAdditionalInfo(validId, normalizedInfo);
       return formatRelease(updated);
     },
 
@@ -139,31 +137,19 @@ export function createReleaseService(repo = releaseRepository) {
         throw badInputError('Field "completed" must be a boolean.', 'completed');
       }
 
-      const existing = await repo.findById(validId);
-      if (!existing) {
+      const updated = await repo.toggleStepAtomic(validId, stepId, completed);
+      if (!updated) {
         throw notFoundError(`Release with id "${validId}" was not found.`);
       }
-
-      const currentSteps = new Set(normalizeCompletedSteps(existing.completedSteps));
-      if (completed) {
-        currentSteps.add(stepId);
-      } else {
-        currentSteps.delete(stepId);
-      }
-
-      const nextSteps = normalizeCompletedSteps(Array.from(currentSteps));
-      const updated = await repo.updateCompletedSteps(validId, nextSteps);
       return formatRelease(updated);
     },
 
     async deleteRelease(id) {
       const validId = validateUuid(id, 'id');
-      const existing = await repo.findById(validId);
-      if (!existing) {
+      const deleted = await repo.deleteById(validId);
+      if (!deleted) {
         throw notFoundError(`Release with id "${validId}" was not found.`);
       }
-
-      await repo.deleteById(validId);
       return true;
     }
   };
