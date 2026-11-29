@@ -1,40 +1,44 @@
 # System Architecture — ReleaseCheck
 
 > **Status Legend**:
-> - **Proposed — awaiting implementation**: Planned design not yet implemented or verified on disk.
-> - **Verified implementation**: Implemented and verified by running code/tests/commands.
+> - **Verified implementation**: Implemented, committed, and verified against running code/tests/deployments.
+> - **Authored — runtime gap noted**: Configuration file authored and reviewed, but runtime execution unavailable in local test environment.
 
-## 1. Technology Stack (Proposed — awaiting implementation)
-- **Frontend**: React, Vite, JavaScript, Tailwind CSS, Apollo Client (`@apollo/client`, `graphql`)
-- **Backend**: Node.js (`v24.11.1` verified locally), Express, Apollo Server (`@apollo/server`), `graphql`
-- **Database**: PostgreSQL (PostgreSQL 18 verified running locally on port `5432`), Prisma ORM + Prisma Migrations
-- **Testing**: Vitest, Supertest / Apollo `executeOperation` integration tests, Grafana k6 (`GrafanaLabs.k6` available via winget)
-- **Containerization**: Docker (`server/Dockerfile`, `docker-compose.yaml`)
-- **Hosting Proposal**:
-  - Frontend: **Vercel** (Hobby tier: 100 GB bandwidth/mo, 1M CDN requests/mo, SPA rewrite via `vercel.json`; strictly non-commercial/personal evaluation use)
-  - Backend API: **Render** (Free Web Service: 512 MB RAM, 0.1 CPU, 750 hrs/mo; caveat: spins down after 15 min idle with ~1 min cold start)
-  - Database: **Neon** (Free tier: 1 GB/project, up to 2 CU / 100 CU-hrs/mo, 5 GB egress/mo, Postgres 18 supported, scales to zero after 5 min idle; Neon MCP already authenticated in this environment — preferable to Render's free Postgres which expires after 30 days)
-  - Source Control: **GitHub**
+## 1. Technology Stack (Verified implementation)
+- **Frontend**: React `18.3.1`, Vite `6.x`, JavaScript (ESM), Tailwind CSS `4.1.0` (`@tailwindcss/vite`), Apollo Client `3.13.6`, `graphql` `16.9.0`, `lucide-react`
+- **Backend**: Node.js `v24.11.1`, Express `4.21.2`, Apollo Server `4.11.3`, `graphql` `16.9.0`, `compression`, `cors`, `dotenv`
+- **Database**: PostgreSQL `18` (Neon), Prisma ORM `6.16.2` (`@prisma/client` / `prisma` CLI `6.19.3`), Prisma Migrations
+- **Testing & Performance**: Vitest `3.0.9` (`v3.2.7` runner), Supertest `7.1.0`, Grafana `k6 v2.4.0`
+- **Containerization**: Docker (`server/Dockerfile`), Docker Compose (`docker-compose.yaml`)
+- **Live Hosting (Verified)**:
+  - **Frontend (Vercel Hobby)**: `https://cactro-interview-29-11-2026.vercel.app/` (SPA rewrite in `client/vercel.json`)
+  - **Backend API (Render Free Web Service)**: `https://cactro-interview-29-11-2026.onrender.com` (`/graphql` & `/health`; 512 MB RAM, 0.1 CPU; spins down after 15 min idle)
+  - **PostgreSQL (Neon Free Tier)**: Project `ReleaseCheck` (`flat-firefly-26944311`, `aws-ap-southeast-1`, Postgres `18`, `main` branch for production, `dev` branch for testing/load testing)
+  - **Source Control (GitHub)**: `https://github.com/shiv2240/Cactro-Interview-29-11-2026`
 
-## 2. Frontend Architecture (Verified implementation — build & dev server HTTP 200)
+## 2. Frontend Architecture (Verified implementation)
 - Location: `client/`
-- Single-page React application bundled by Vite:
-  - `src/apollo/client.js`: Configured `ApolloClient` with `HttpLink` pointing to `VITE_GRAPHQL_URL` and `InMemoryCache`.
-  - `src/graphql/operations.js`: GraphQL fragments, queries (`GET_RELEASES`, `GET_RELEASE`, `GET_CHECKLIST_STEPS`), and mutations (`CREATE_RELEASE`, `SET_RELEASE_STEP_COMPLETION`, `UPDATE_RELEASE_ADDITIONAL_INFO`, `DELETE_RELEASE`).
-  - `src/pages/ReleasesPage.jsx`: Release listing table (desktop) + responsive cards (mobile/tablet), "New release" trigger, status badges, progress indicators, view/delete actions.
-  - `src/pages/ReleaseDetailPage.jsx`: Breadcrumb (`All releases > <name>`), Delete button, metadata header, automatic status badge & progress bar, interactive 8-step checklist, `Additional remarks / tasks` editor with Save button.
-  - `src/components/CreateReleaseModal.jsx`: Form for `name`, `dueDate` (`datetime-local`), and optional `additionalInfo` with inline validation.
-  - `src/components/StatusBadge.jsx` & `src/components/ConfirmDialog.jsx`: Reusable UI primitives.
+- Single-page React application with History API client routing (`/` and `/releases/:id`):
+  - `src/apollo/client.js`: Configures `ApolloClient` with `HttpLink` and `InMemoryCache`. `resolveGraphqlUri()` normalizes `VITE_GRAPHQL_URL` by trimming trailing slashes and appending `/graphql` if omitted.
+  - `src/graphql/operations.js`: Shared `RELEASE_FIELDS` fragment, queries (`GET_CHECKLIST_STEPS`, `GET_RELEASES`, `GET_RELEASE`), and mutations (`CREATE_RELEASE`, `SET_RELEASE_STEP_COMPLETION`, `UPDATE_RELEASE_ADDITIONAL_INFO`, `DELETE_RELEASE`).
+  - `src/pages/ReleasesPage.jsx`: Listing view with `New release` trigger, loading skeletons, retryable error banner, empty state, desktop table (`>= md`), mobile/tablet cards (`< md`), and delete confirmation.
+  - `src/pages/ReleaseDetailPage.jsx`: Breadcrumb (`All releases > <name>`), Delete button, metadata header, derived `StatusBadge`, progress bar, 8-step interactive checklist with optimistic UI updates, and `Additional remarks / tasks` editor with `Save`.
+  - `src/components/CreateReleaseModal.jsx`: Validated creation modal (`name`, `datetime-local` `dueDate`, optional `additionalInfo`).
+  - `src/components/StatusBadge.jsx` & `src/components/ConfirmDialog.jsx`: Reusable UI primitives (`formatDueDate` + Escape-key modal handling).
+  - `src/index.css`: Tailwind v4 stylesheet with explicit `cursor: pointer` on enabled interactive buttons/links and `cursor: not-allowed` on disabled buttons.
 
-## 3. Backend Architecture (Verified implementation — Vitest 11/11 passing)
+## 3. Backend Architecture (Verified implementation)
 - Location: `server/`
-- Clean layered separation:
-  1. **Transport / HTTP (`src/app.js`, `src/index.js`)**: Express app, CORS middleware (configured from `CORS_ORIGIN`), gzip compression, JSON body parser (`256kb` limit), `/health` endpoint (checks DB connectivity), `/graphql` Apollo Server middleware.
-  2. **GraphQL Schema (`src/graphql/typeDefs.js`)**: SDL contract only.
-  3. **Thin Resolvers (`src/graphql/resolvers.js`)**: Delegate directly to service layer.
-  4. **Domain Layer (`src/domain/checklist.js`)**: Canonical 8-step definitions (`CHECKLIST_STEPS`), step lookup `Set`/`Map`, `normalizeCompletedSteps()`, and `calculateReleaseStatus()`.
-  5. **Service Layer (`src/services/releaseService.js`)**: Input validation, business rules, status derivation, orchestration of repository calls, and `GraphQLError` (`BAD_USER_INPUT`, `NOT_FOUND`).
-  6. **Repository / Database Layer (`src/db/prisma.js`, `src/repositories/releaseRepository.js`)**: Prisma Client singleton and single-table queries.
+- Clean 4-layer separation:
+  1. **Transport / HTTP (`src/app.js`, `src/index.js`)**: Express app with `x-powered-by` disabled, gzip `compression()`, origin-restricted `cors()`, `express.json({ limit: '256kb' })`, `GET /health` (`SELECT 1` DB probe returning `200` or `503`), `POST /graphql` Apollo middleware, and graceful `SIGINT`/`SIGTERM` shutdown.
+  2. **GraphQL Contract & Thin Resolvers (`src/graphql/typeDefs.js`, `src/graphql/resolvers.js`)**: Pure SDL schema and thin resolvers delegating directly to `releaseService`.
+  3. **Domain & Service Layer (`src/domain/checklist.js`, `src/services/releaseService.js`)**:
+     - `CHECKLIST_STEPS`: Immutable 8-step canonical definition with `Set`/`Map` lookups.
+     - `normalizeCompletedSteps()` and `calculateReleaseStatus()` (`0` -> `PLANNED`, `1..7` -> `ONGOING`, `8` -> `DONE`).
+     - Input validation (`UUID_REGEX`, `name` 1–255 chars, valid ISO `dueDate`, canonical `stepId`, boolean `completed`).
+  4. **Database & Repository Layer (`src/db/prisma.js`, `src/repositories/releaseRepository.js`)**:
+     - Pooled `PrismaClient` singleton appending `connection_limit=25` and `pool_timeout=15` to `DATABASE_URL` when unset.
+     - Single-round-trip atomic PostgreSQL mutations via parameterized `$queryRaw` (`UPDATE ... RETURNING` with JSONB `jsonb_build_array` / `-` operators and `DELETE ... RETURNING`).
 
 ## 4. Database Schema & Prisma Model (Verified implementation — Neon Postgres 18)
 Single table `releases` (`Release` model). No `Step` table and no persisted `status` column.
@@ -49,12 +53,14 @@ model Release {
   createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt      DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
 
+  @@index([dueDate, createdAt(sort: Desc)], map: "idx_releases_due_created")
   @@map("releases")
 }
 ```
 
-- `completedSteps` is stored as PostgreSQL `JSONB` containing an array of canonical step ID strings.
-- On read/write, `domain/checklist.js` filters against canonical IDs and derives `status`, `completedCount`, and `totalSteps` in O(1) memory with zero extra DB queries (avoiding N+1 patterns completely).
+Applied migrations:
+- `20261129101003_init` — Creates `releases` table (`UUID` PK, `TIMESTAMPTZ`, `JSONB` default `[]`).
+- `20261129101932_add_sort_index` — Adds `idx_releases_due_created` for list sorting.
 
 ## 5. GraphQL Contract (Verified implementation)
 
@@ -105,30 +111,24 @@ type Mutation {
 ```
 
 ### Error Handling Strategy
-- Invalid UUID, empty/overlong `name` (>255 chars), invalid `dueDate`, or unknown `stepId` -> `GraphQLError` with `extensions.code = "BAD_USER_INPUT"`.
-- Missing release ID on `updateReleaseAdditionalInfo`, `setReleaseStepCompletion`, or `deleteRelease` -> `GraphQLError` with `extensions.code = "NOT_FOUND"`.
-- Unexpected DB/internal errors -> logged server-side; sanitized error returned to client without leaking stack traces or connection strings in production.
+- Invalid UUID, empty/overlong `name`, invalid `dueDate`, non-boolean `completed`, or unknown `stepId` -> `GraphQLError` with `extensions.code = "BAD_USER_INPUT"`.
+- Missing release ID on mutations -> `GraphQLError` with `extensions.code = "NOT_FOUND"`.
+- Stack traces disabled in production (`includeStacktraceInErrorResponses: !isProd`).
 
-## 6. Docker Architecture (Authored — local Docker runtime unavailable)
-- `server/Dockerfile`: Multi-stage or lean `node:24-alpine` image installing production deps, generating Prisma Client, running `npx prisma migrate deploy` on startup (or via entrypoint), and starting Express/Apollo.
-- `docker-compose.yaml`:
-  - `db`: `postgres:18-alpine` (or `16-alpine` / `18-alpine`) with `healthcheck: pg_isready`, named volume, and credentials from `.env`.
-  - `api`: Builds `./server`, `depends_on: db (condition: service_healthy)`, runs Prisma migrations on boot, exposes port `4000`.
+## 6. Docker & Render Infrastructure (Authored — local Docker runtime unavailable)
+- `server/Dockerfile`: `node:24-alpine` with `openssl` installed (`apk add --no-cache openssl`), `npm ci`, `npx prisma generate`, and boot command `npx prisma migrate deploy && node src/index.js`.
+- `docker-compose.yaml`: `postgres:18-alpine` (`db` with `pg_isready` healthcheck and persistent volume) + `api` (`depends_on: db` healthy, `/health` check).
+- `render.yaml`: Node Web Service blueprint (`rootDir: server`, `buildCommand: npm ci && npx prisma generate`, `startCommand: npx prisma migrate deploy && node src/index.js`, `healthCheckPath: /health`).
 
-## 7. Environment Variables (Proposed — awaiting implementation)
-- **Backend (`server/.env`)**:
-  - `PORT=4000`
-  - `NODE_ENV=development`
-  - `DATABASE_URL=postgresql://...` (pooled connection string in Neon production, plus `DIRECT_URL` if needed by Prisma migrations)
-  - `DIRECT_URL=postgresql://...`
-  - `CORS_ORIGIN=http://localhost:5173`
-- **Frontend (`client/.env`)**:
-  - `VITE_GRAPHQL_URL=http://localhost:4000/graphql`
+## 7. Environment Variables (Verified implementation)
+- **Backend (`server/.env` / Render)**:
+  - `DATABASE_URL` — Pooled PostgreSQL connection string
+  - `DIRECT_URL` — Direct PostgreSQL connection string (for Prisma migrations)
+  - `PORT` — HTTP port (`4000`)
+  - `NODE_ENV` — `development` | `production`
+  - `CORS_ORIGIN` — Allowed origin(s), e.g. `https://cactro-interview-29-11-2026.vercel.app`
+- **Frontend (`client/.env` / Vercel)**:
+  - `VITE_GRAPHQL_URL` — Backend `/graphql` URL (automatically normalized if `/graphql` is omitted)
 
-## 8. Performance Considerations (Proposed — awaiting implementation)
-- Single-table read/write keeps queries simple, but under high concurrency, potential bottlenecks include:
-  1. Prisma connection pool exhaustion (`connection_limit` vs Postgres `max_connections`).
-  2. Two-round-trip read-then-write mutations (`findUnique` followed by `update`) creating extra DB latency and race conditions under load.
-  3. Missing index on sort column (`created_at` / `due_date`) as dataset grows.
-  4. Unbounded `releases` list payloads or missing HTTP compression / keep-alive tuning.
-- Baseline k6 testing will measure actual behavior before applying targeted optimizations.
+## 8. Performance Architecture (Verified via k6)
+- Replacing 2-round-trip read-modify-write mutations with single-query atomic `UPDATE ... RETURNING`, tuning Prisma `connection_limit=25`, and adding `idx_releases_due_created` raised sustainable concurrency (`p95 < 500ms`) from **25 VUs (`84.95 req/s`)** to **200 VUs (`561.31 req/s`)** with `0.00%` errors. See [PERFORMANCE_PLAN.md](./PERFORMANCE_PLAN.md).

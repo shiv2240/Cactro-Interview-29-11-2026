@@ -3,64 +3,45 @@
 Reference mockup inspected: `https://public-swap.s3.us-east-1.amazonaws.com/releasecheck.png`
 
 ## 1. Visual Direction
-Minimalist, crisp, developer-focused productivity UI matching the reference mockup:
-- Light neutral canvas (`#FFFFFF` / `#F8FAFC`) with subtle cool-slate borders (`#CBD5E1` / `#E2E8F0`).
+Minimalist, crisp, developer-focused productivity UI closely matching the reference mockup:
+- Light neutral canvas (`#FFFFFF`) with cool-slate card borders (`#CBD5E1` / `#E2E8F0`) and subtle header strip (`#F8FAFC`).
 - Deep slate typography (`#0F172A` headings, `#334155` body, `#64748B` secondary metadata).
 - Signature indigo/violet primary accent (`#5B4FE9`, hover `#4F46E5`) for primary buttons and active links.
-- Clean tabular data presentation on desktop, transitioning cleanly to stacked cards on tablet/mobile.
+- Explicit pointer cursor (`cursor: pointer`) on all enabled buttons/links and `cursor: not-allowed` on disabled buttons (overriding Tailwind v4 Preflight's default button cursor).
 
 ## 2. Color Palette & Status Indicators
 - **Primary Action**: `#5B4FE9` (white text, rounded `6px`, subtle shadow).
-- **Card Surface**: `#FFFFFF` with `1px solid #CBD5E1` border; top header strip `#F8FAFC` with bottom border `#E2E8F0`.
-- **Status Badges** (automatically derived):
-  - `PLANNED`: Neutral slate pill (`bg-slate-100 text-slate-700 border-slate-200`) — label `Planned`
-  - `ONGOING`: Amber/blue pill (`bg-amber-50 text-amber-700 border-amber-200`) — label `Ongoing`
-  - `DONE`: Emerald pill (`bg-emerald-50 text-emerald-700 border-emerald-200`) — label `Done`
-- **Danger / Delete**: Clean slate/red hover icon button on list rows; prominent action button on detail header with confirmation modal to prevent accidental deletion.
+- **Card Surface**: `#FFFFFF` with `border-slate-300`; header strip `bg-slate-50/90` with `border-slate-200`.
+- **Status Badges** (`client/src/components/StatusBadge.jsx` — strictly server-derived):
+  - `PLANNED`: `bg-slate-100 text-slate-700 border-slate-200` -> `Planned`
+  - `ONGOING`: `bg-amber-50 text-amber-700 border-amber-200` -> `Ongoing`
+  - `DONE`: `bg-emerald-50 text-emerald-700 border-emerald-200` -> `Done`
+- **Delete Actions**: Slate-to-rose hover on list rows and detail header, backed by `ConfirmDialog` (`Escape` key support and loading guard).
 
 ## 3. Typography & Spacing
-- **Font Family**: Inter / system-ui sans-serif stack (`-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif`).
-- **Page Header**: Centered `ReleaseCheck` (`28px–32px`, `font-bold`, `#0F172A`) + subtitle `Your all-in-one release checklist tool` (`14px`, `#475569`).
-- **Main Container**: Centered max-width `900px`, generous outer padding (`px-4 py-8 sm:py-12`).
+- **Font Stack**: `-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif`.
+- **Page Header**: Centered `ReleaseCheck` (`text-3xl font-bold`) + subtitle `Your all-in-one release checklist tool` (`text-sm text-slate-600`).
+- **Layout Container**: `max-w-4xl mx-auto px-4 py-8 sm:px-6 sm:py-12`.
 
-## 4. Views & Components
+## 4. Implemented Views & Components
 
-### 4.1 Release Listing View (`/`)
-- **Card Header Bar**: Left label `All releases` (muted indigo `#818CF8`, `font-medium`); right primary button `New release` with plus-circle icon.
-- **Desktop Table (`>= md`)**:
-  - Columns: `Release`, `Date`, `Status`, `Progress`, `View`, `Delete`.
-  - `Date`: Readable formatted date & time (e.g., `Nov 29, 2026, 5:00 PM`).
-  - `Progress`: Compact indicator e.g. `3/8` with mini progress bar.
-  - `View`: Text + eye icon button navigating to `/releases/:id`.
-  - `Delete`: Text + trash icon button opening delete confirmation.
-- **Mobile/Tablet Cards (`< md`)**:
-  - Full-width cards stacked vertically (`gap-3`), showing Release Name, Status badge, Due Date, Progress bar (`X / 8`), and large touch-friendly `View` / `Delete` buttons (`min-h-[40px]`). Zero horizontal scrolling.
+### 4.1 Release Listing View (`ReleasesPage.jsx`)
+- **Card Header Bar**: Left label `All releases` (`text-[#6366F1]`), right `New release` button (`#5B4FE9`, `PlusCircle` icon).
+- **Desktop Table (`hidden md:block`)**: Columns `Release`, `Date` (`Intl.DateTimeFormat` short date + time), `Status` (`StatusBadge`), `Checklist` (mini progress bar + `X/8`), and `View` (`Eye`) / `Delete` (`Trash2`) actions.
+- **Mobile & Tablet Cards (`md:hidden`)**: Stacked full-width cards showing release name, `StatusBadge`, formatted date, progress bar (`X/8 steps`), and 2-column `min-h-[40px]` `View` / `Delete` buttons with zero horizontal overflow.
 
-### 4.2 Create Release Form (Modal / Drawer)
-- Triggered by `New release` button.
-- Fields:
-  - `Release name` (required text input, max 255 chars, autofocus).
-  - `Due date & time` (required `datetime-local` input).
-  - `Additional information` (optional textarea).
-- Client-side + server-side validation messages displayed inline.
-- Submit button disabled with spinner while mutation is in flight.
+### 4.2 Create Release Modal (`CreateReleaseModal.jsx`)
+- Modal dialog with `Release name` (required, max 255 chars, autofocus), `Due date & time` (`datetime-local`, prefilled to tomorrow rounded hour), and `Additional remarks / tasks` (optional textarea).
+- Displays inline validation alerts (`role="alert"`) for missing name/date and Apollo GraphQL errors; navigates directly to the newly created release detail page on success.
 
-### 4.3 Release Detail View (`/releases/:id`)
-- **Card Header Bar**:
-  - Left breadcrumb: `All releases` (clickable link back to `/`) `>` `<Release Name>`.
-  - Right button: `Delete` (indigo or danger button with trash icon; confirms before deleting and returns to `/`).
-- **Metadata Row**:
-  - `Release` name field (read-only display matching mockup layout) + `Date` formatted due date/time + live `Status` badge + completion counter (`X of 8 steps completed`) & progress bar.
-- **Checklist Section**:
-  - Vertical list of the 8 canonical steps (`16px`–`18px` touch-friendly checkboxes, clickable full row label, clear checked state).
-  - Clicking a checkbox immediately dispatches `setReleaseStepCompletion` with optimistic UI update / per-step busy indicator and automatically updates the status badge & progress counter.
-- **Additional Information Editor**:
-  - Label: `Additional remarks / tasks`
-  - Placeholder: `Please enter any other important notes for the release`
-  - Resizable textarea + bottom-right `Save ✓` button (`#5B4FE9`), showing saved confirmation feedback (`Saved` / subtle toast) when persisted.
+### 4.3 Release Detail View (`ReleaseDetailPage.jsx`)
+- **Card Header Bar**: Left clickable breadcrumb `All releases > <Release Name>`; right `Delete` button.
+- **Metadata Row**: Read-only `Release` name box, formatted `Date` box, live `StatusBadge`, `X of 8 completed` (`aria-live="polite"`), and full-width progress bar.
+- **Checklist Section**: 8 interactive checkboxes loaded from `GET_CHECKLIST_STEPS` (`min-h-[40px]` clickable label rows) dispatching `SET_RELEASE_STEP_COMPLETION` with Apollo `optimisticResponse` for instant status/progress updates.
+- **Additional Information Editor**: `Additional remarks / tasks` textarea + `Save` button (`Check` icon) with `"Saved changes"` confirmation feedback.
 
-## 5. States & Accessibility
-- **Loading State**: Clean skeleton rows / spinner inside card container.
-- **Empty State**: Helpful message ("No releases yet") with a prominent `Create your first release` button.
-- **Error State**: Alert banner with human-readable GraphQL/network error message and a `Retry` button.
-- **Accessibility**: Semantic `<button>`, `<label htmlFor=...>`, keyboard-navigable checkboxes, visible focus rings, `aria-live="polite"` for status/save updates, sufficient color contrast (`>= 4.5:1`).
+## 5. Loading, Empty, Error & Accessibility States
+- **Loading**: Pulse skeleton placeholders (`aria-busy="true"`).
+- **Empty**: Centered `"No releases yet"` state with direct `New release` CTA.
+- **Error**: Rose alert banner with error message and `Retry` button calling Apollo `refetch()`.
+- **Accessibility**: Semantic `<nav aria-label="Breadcrumb">`, `role="dialog"` + `aria-modal="true"`, `htmlFor` label bindings, `aria-live="polite"`, and keyboard-accessible controls.

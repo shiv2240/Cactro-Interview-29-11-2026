@@ -69,3 +69,33 @@
 - **Consequences**: Sustainable concurrency increased `8x` (`25 VUs` -> `200 VUs`), peak throughput rose `6.61x` (`84.95` -> `561.31 req/s`), and `100 VU` `p95` latency dropped `32.58x` (`6,516.0 ms` -> `200.0 ms`) with `0.00%` error rate.
 - **Evidence**: Captured `k6 v2.4.0` JSON summaries (`baseline-*.json` vs `opt1-*.json`) documented in `docs/PERFORMANCE_PLAN.md`.
 
+---
+
+## ADR-008: Resilient `VITE_GRAPHQL_URL` Normalization & Tailwind v4 Button Cursors
+- **Context**: During live Vercel deployment, omitting `/graphql` from `VITE_GRAPHQL_URL` (`https://cactro-interview-29-11-2026.onrender.com/`) caused Apollo Client to `POST /` (`404 Not Found`). Additionally, Tailwind CSS v4 Preflight sets `button { cursor: default }`.
+- **Decision**:
+  1. Normalize `VITE_GRAPHQL_URL` in `client/src/apollo/client.js` (`resolveGraphqlUri`) to strip trailing slashes and automatically append `/graphql` when absent.
+  2. Add explicit `@layer base` cursor rules (`cursor: pointer` for enabled interactive buttons/links, `cursor: not-allowed` for disabled buttons) in `client/src/index.css`.
+- **Alternatives Considered**: Requiring strict manual env var formatting and adding `cursor-pointer` classes individually to every `<button>`.
+- **Consequences**: Prevents subtle deployment misconfigurations and guarantees consistent pointer affordance across all components.
+- **Evidence**: Commits `0bf01af` and `487c76e`, verified via `vite build` (`3.47s`).
+
+---
+
+## ADR-009: Non-Monotonic Release Naming
+- **Context**: Question raised whether creating an older version label (e.g., `Version 1.0.0`) should be blocked once a higher version (`Version 1.0.1`) exists.
+- **Decision**: Allow arbitrary non-empty release names (1–255 chars) without enforcing global monotonic SemVer ordering.
+- **Alternatives Considered**: Parsing SemVer strings and rejecting versions lower than the maximum existing version.
+- **Consequences**: Supports parallel service/platform streams, LTS backports, retroactive checklists, and non-SemVer names (`Version 2 (beta)`, `Q4 Hotfix`).
+- **Evidence**: Aligns with PRD & `AGENTS.md` validation rules (`releaseService.js`).
+
+---
+
+## ADR-010: Docker Container Migration Prerequisites
+- **Context**: `server/Dockerfile` originally used `npm ci --omit=dev` without `openssl`, which would exclude `prisma` CLI (`devDependencies`) needed for `npx prisma migrate deploy` on boot.
+- **Decision**: Install `openssl` via `apk add --no-cache openssl` and use `npm ci` in `server/Dockerfile` (`1ff63be`).
+- **Alternatives Considered**: Moving `prisma` into production `dependencies` or skipping migrations in container entrypoint.
+- **Consequences**: Container image cleanly runs `npx prisma generate` and `npx prisma migrate deploy` on startup without fetching packages at runtime.
+- **Evidence**: Commit `1ff63be`.
+
+

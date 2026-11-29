@@ -1,58 +1,38 @@
 # Implementation Plan — ReleaseCheck
 
 **Assignment Deadline**: 29 November 2026, 17:00 IST  
-**Priority Order**: P0 (Core working app, SQL, GraphQL, Docker, Tests, README, GitHub) -> P1 (Deployment, Baseline k6, Optimization, Final k6, Demo video) -> P2 (Optional polish only if time permits).
+**Priority Order**: P0 (Mandatory core app, SQL, GraphQL, Docker, Tests, README, GitHub) -> P1 (Deployment, Baseline k6, Optimization, Final k6, Demo video) -> P2 (Optional polish).
 
 ---
 
-## Phase 1: Inspect and Plan *(Current)*
-- **Objective**: Inspect environment, verify Antigravity conventions, inspect mockup, define architecture/contracts, and create required Markdown docs & skills.
-- **Deliverables**: `AGENTS.md`, `.agents/skills/*`, `docs/PRD.md`, `docs/ARCHITECTURE.md`, `docs/DESIGN.md`, `docs/IMPLEMENTATION_PLAN.md`, `docs/PROGRESS.md`, `docs/DECISIONS.md`, `docs/PERFORMANCE_PLAN.md`, initial `README.md`.
-- **Acceptance Criteria**: All docs aligned, no application code written prematurely, user approves Phase 2.
+## Phase 1: Inspect and Plan *(Completed)*
+- **Deliverables**: `AGENTS.md`, `.agents/skills/*` (5 skills), `docs/PRD.md`, `docs/ARCHITECTURE.md`, `docs/DESIGN.md`, `docs/IMPLEMENTATION_PLAN.md`, `docs/PROGRESS.md`, `docs/DECISIONS.md`, `docs/PERFORMANCE_PLAN.md`, initial `README.md`.
+- **Verification**: Inspected empty workspace, verified Node `v24.11.1` / PostgreSQL 18 / Antigravity docs / `releasecheck.png` mockup / Neon MCP access.
 
-## Phase 2: Backend, Database & Automated Tests
-*(Combines roadmap steps: 1. Repo setup, 2. Backend setup, 3. Database & Prisma, 4. GraphQL API, 5. Backend tests)*
-- **Objective**: Initialize root/server workspace, configure PostgreSQL + Prisma `Release` model & migration, implement canonical 8-step checklist, server-side status calculation, GraphQL schema + thin resolvers + service layer, and Vitest unit + API integration tests.
-- **Dependencies**: Phase 1 approval; local PostgreSQL running on port 5432.
-- **Deliverables**: `package.json`, `.gitignore`, `.env.example`, `server/package.json`, `server/prisma/schema.prisma`, `server/prisma/migrations/*`, `server/src/domain/checklist.js`, `server/src/services/releaseService.js`, `server/src/repositories/releaseRepository.js`, `server/src/graphql/*`, `server/src/app.js`, `server/tests/*.test.js`.
-- **Acceptance Criteria**: All 7 mandatory test cases + validation/error cases pass against PostgreSQL.
-- **Verification**: `cd server && npx prisma migrate status && npm test`
+## Phase 2: Backend, Database & Automated Tests *(Completed — Commit `ef131ac`)*
+- **Deliverables**: `package.json`, `.gitignore`, `.env.example`, `server/package.json`, `server/prisma/schema.prisma`, `server/prisma/migrations/20261129101003_init`, `server/prisma/seed.js`, `server/src/domain/checklist.js`, `server/src/services/releaseService.js`, `server/src/repositories/releaseRepository.js`, `server/src/graphql/*`, `server/src/app.js`, `server/src/index.js`, `server/tests/checklist.test.js`, `server/tests/releaseApi.test.js`.
+- **Verification**: `npm --prefix server test` -> `2` files, `11/11` tests passed against Neon `dev` PostgreSQL 18.
 
-## Phase 3: Frontend SPA
-*(Combines roadmap steps: 6. Frontend setup, 7. Release listing, 8. Release creation, 9. Checklist, 10. Additional info editing, 11. Delete, 12. Responsive design)*
-- **Objective**: Scaffold React + Vite + Tailwind CSS + Apollo Client SPA in `client/`, implement listing, create modal, detail view with live checklist toggling, additional info saving, deletion, error/loading/empty states, and mobile/tablet/desktop responsiveness.
-- **Dependencies**: Phase 2 GraphQL API running locally.
-- **Deliverables**: `client/package.json`, `client/src/*`, `client/vercel.json`.
-- **Acceptance Criteria**: Production Vite build succeeds; all 11 mandatory user workflows verified in real browser against live GraphQL API + PostgreSQL across desktop & mobile viewports.
-- **Verification**: `cd client && npm run build` + live browser verification.
+## Phase 3: Frontend SPA *(Completed — Commits `ef131ac`, `0bf01af`, `487c76e`)*
+- **Deliverables**: `client/package.json`, `client/vite.config.js`, `client/vercel.json`, `client/src/apollo/client.js`, `client/src/graphql/operations.js`, `client/src/pages/*`, `client/src/components/*`, `client/src/index.css`.
+- **Verification**: `npm --prefix client run build` -> `vite build` succeeded (`3.47s` on `487c76e`); local `/health`, `/graphql`, and Vite `5173` verified HTTP `200`.
 
-## Phase 4: Docker & End-to-End Integration Verification
-*(Combines roadmap steps: 13. Docker configuration, 14. Integration testing)*
-- **Objective**: Add `server/Dockerfile`, `.dockerignore`, and `docker-compose.yaml` (Postgres + API with healthchecks and Prisma migration startup); verify local integration and Docker config.
-- **Dependencies**: Phases 2 & 3 complete.
-- **Deliverables**: `server/Dockerfile`, `docker-compose.yaml`, `tests/` integration verification.
-- **Acceptance Criteria**: Backend + frontend integration tests pass; Docker config validated (and `docker compose up --build` run if Docker Desktop is installed, otherwise documented clearly as a blocker/risk).
-- **Verification**: `npm test`, `docker compose config` / `docker compose up --build`.
+## Phase 4: Docker & Integration Configuration *(Completed — Commits `ef131ac`, `1ff63be`)*
+- **Deliverables**: `server/Dockerfile` (`node:24-alpine` + `openssl` + `prisma migrate deploy`), `server/.dockerignore`, `docker-compose.yaml`, `render.yaml`.
+- **Note**: `docker compose up --build` could not be executed locally because Docker Desktop is not installed on this Windows host.
 
-## Phase 5: Cloud Deployment & Smoke Testing
-*(Roadmap step: 15. Deployment)*
-- **Objective**: Provision Neon PostgreSQL project via Neon MCP, run `prisma migrate deploy`, deploy Express/Apollo backend to Render, deploy React/Vite frontend to Vercel, configure CORS & env vars, push repo to GitHub, and smoke-test live URLs.
-- **Dependencies**: Phase 4 complete; GitHub/Render/Vercel account access.
-- **Deliverables**: Live Neon DB, live Render HTTPS `/graphql` & `/health`, live Vercel HTTPS SPA, updated `README.md` with verified URLs.
-- **Acceptance Criteria**: Deployed frontend creates, views, checks/unchecks steps, saves notes, and deletes releases persisted in Neon Postgres.
-- **Verification**: Live curl/GraphQL smoke checks + browser check on Vercel URL.
+## Phase 5: Cloud Deployment & Smoke Testing *(Completed — Commit `e297493`)*
+- **Deliverables**:
+  - GitHub: `https://github.com/shiv2240/Cactro-Interview-29-11-2026`
+  - Neon `main` branch (`br-dark-cloud-biy9g1mk`): migrated (`2` migrations) + seeded (`3` releases)
+  - Render API: `https://cactro-interview-29-11-2026.onrender.com`
+  - Vercel SPA: `https://cactro-interview-29-11-2026.vercel.app/`
+- **Verification**: Live `/health` (`200`), `/graphql` CORS + CRUD (`createRelease` -> `setReleaseStepCompletion` -> `deleteRelease`), and Vercel `/` (`200`).
 
-## Phase 6: Performance Testing & Optimization (k6)
-*(Combines roadmap steps: 16. Baseline performance testing, 17. Performance optimization, 18. Final performance testing)*
-- **Objective**: Install `k6` (`winget install GrafanaLabs.k6`), create repeatable k6 workload in `tests/perf/load-test.js`, execute progressive concurrency stages (10, 25, 50, 100, 200 VUs) against a controlled environment to find the breaking point, diagnose real bottlenecks, implement targeted optimizations, and re-run the exact same k6 scenario.
-- **Dependencies**: Phase 4/5 complete; `k6` installed.
-- **Deliverables**: `tests/perf/load-test.js`, `tests/perf/seed.js`, raw baseline & optimized results in `docs/PERFORMANCE_PLAN.md` and `README.md`.
-- **Acceptance Criteria**: Real, reproducible baseline-vs-optimized table with RPS, p50/p95/p99, error rate, and bottleneck explanation.
-- **Verification**: `k6 run tests/perf/load-test.js`
+## Phase 6: Performance Testing & Optimization (`k6`) *(Completed — Commits `ef131ac`, `375a625`)*
+- **Deliverables**: `tests/perf/load-test.js`, `server/prisma/migrations/20261129101932_add_sort_index`, atomic `UPDATE ... RETURNING` & `DELETE ... RETURNING` in `releaseRepository.js`, `connection_limit=25` pool config in `prisma.js`, full results in `docs/PERFORMANCE_PLAN.md`.
+- **Verification**: Baseline sustainable concurrency `25 VUs` (`84.95 req/s`) improved to **200 VUs** (`561.31 req/s`, `32.58x` faster `p95` at `100 VUs`, `0.00%` error rate).
 
-## Phase 7: Final Documentation & Submission Readiness
-*(Combines roadmap steps: 19. README completion, 20. Demo video and submission)*
-- **Objective**: Finalize `README.md`, `PROGRESS.md`, `DECISIONS.md`, prepare demo script & commands for the 3–4 min English video, verify GitHub push and submission checklist before 17:00 IST.
-- **Dependencies**: Phases 1–6 complete.
-- **Deliverables**: Complete GitHub repo, synced `README.md`, demo checklist.
-- **Acceptance Criteria**: All P0 and P1 items verified and documented accurately.
+## Phase 7: Final Documentation & Submission *(Completed Docs — Demo & Form Submission Ready)*
+- **Deliverables**: Synchronized `README.md`, `docs/*`, and `docs/DEMO_SCRIPT.md`.
+- **Remaining User Actions**: Record 3–4 min English demo video and submit `https://forms.gle/ER387znmXfN4MvzdA` before 17:00 IST.
