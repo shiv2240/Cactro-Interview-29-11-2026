@@ -239,11 +239,14 @@ Latest verified run (`2026-11-29`, after final optimization edits):
 
 ---
 
-## Deployment Status
+## Deployment URLs (Verified Live)
+- **Live Frontend (Vercel)**: https://cactro-interview-29-11-2026.vercel.app/
+- **Live GraphQL API (Render)**: https://cactro-interview-29-11-2026.onrender.com/graphql
+- **API Health Check (Render)**: https://cactro-interview-29-11-2026.onrender.com/health
+- **Database (Neon PostgreSQL 18)**: `ReleaseCheck` (`aws-ap-southeast-1`, `main` branch migrated & seeded)
 - **GitHub Repository**: https://github.com/shiv2240/Cactro-Interview-29-11-2026
-- **Database (Neon PostgreSQL 18)**: Provisioned (`ReleaseCheck`, `aws-ap-southeast-1`), migrated, and seeded on `main` branch.
-- **Backend API (Render)**: Blueprint ready in [render.yaml](./render.yaml) — *awaiting Render deployment*.
-- **Frontend SPA (Vercel)**: SPA rewrite configured in [client/vercel.json](./client/vercel.json) — *awaiting Vercel deployment*.
+
+*(Verified live smoke tests on `2026-11-29`: `/health` -> `200 ok`, `/graphql` CORS preflight & `Access-Control-Allow-Origin` -> `https://cactro-interview-29-11-2026.vercel.app`, live `createRelease` -> `PLANNED` -> `setReleaseStepCompletion` -> `ONGOING` -> `deleteRelease` -> `true`, and Vercel `/` -> `200 OK`.)*
 
 ---
 
@@ -270,4 +273,4 @@ Executed with Grafana `k6 v2.4.0` running [tests/perf/load-test.js](./tests/perf
 - Docker Compose runtime and Chrome DevTools automated UI session were not run locally due to missing Docker Desktop and disabled Chrome remote debugging port on the host machine.
 
 ## Demo Video
-*Pending recording after live Render/Vercel deployment.*
+- Script & recording checklist prepared in [docs/DEMO_SCRIPT.md](./docs/DEMO_SCRIPT.md) *(record 3–4 min English video and attach link before submitting).*

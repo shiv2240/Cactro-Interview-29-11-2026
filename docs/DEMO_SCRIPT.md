@@ -10,13 +10,13 @@
 ## Pre-Recording Prep (Do 2 Minutes Before Recording)
 1. **Wake up Render & Neon** (avoid free-tier cold start during recording):
    ```powershell
-   Invoke-RestMethod https://<your-render-api>.onrender.com/health
+   Invoke-RestMethod https://cactro-interview-29-11-2026.onrender.com/health
    ```
 2. Open browser tabs:
-   - Tab 1: Deployed Vercel URL (`https://<your-app>.vercel.app`)
+   - Tab 1: Deployed Vercel URL (`https://cactro-interview-29-11-2026.vercel.app/`)
    - Tab 2: Browser DevTools **Network** tab open (`Fetch/XHR` filter) to show live GraphQL requests
-   - Tab 3: GitHub repository + `docs/PERFORMANCE_PLAN.md`
-3. Open a terminal in `d:\Study\Interview Assessments\Cactro(29-11-2026)` ready to run `k6`.
+   - Tab 3: GitHub repository (`https://github.com/shiv2240/Cactro-Interview-29-11-2026`) + `docs/PERFORMANCE_PLAN.md`
+3. Open a terminal in `d:\Study\Interview Assessments\Cactro(29-11-2026)` ready to run `k6` (optional live run if local `node server/src/index.js` is running).
 
 ---
 
