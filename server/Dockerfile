@@ -1,10 +1,12 @@
 FROM node:24-alpine
 
+RUN apk add --no-cache openssl
+
 WORKDIR /app
 
-# Install dependencies first for layer caching
+# Install dependencies first for layer caching (includes prisma CLI for migrate deploy)
 COPY package*.json ./
-RUN npm ci --omit=dev
+RUN npm ci
 
 # Copy Prisma schema & generate client
 COPY prisma ./prisma
