@@ -1,59 +1,273 @@
 # ReleaseCheck — Release Checklist Tool
 
-> **Current Status**: Phase 1 (Inspect and Plan) complete. Documentation and Antigravity configuration are in place; application code implementation begins in Phase 2 upon approval.
+A responsive, single-page Release Checklist application built with **React, Vite, Tailwind CSS, Apollo Client, Node.js, Express, Apollo Server, GraphQL, Prisma, and PostgreSQL**.
 
-## Project Overview
-**ReleaseCheck** is a single-page web application for managing software releases through a standardized 8-step release checklist. Release status (`PLANNED`, `ONGOING`, `DONE`) is calculated automatically on the backend from completed checklist steps—never set manually by users or clients.
+Every software release is tracked against a fixed, canonical 8-step checklist maintained in backend source code. Release status (`PLANNED`, `ONGOING`, `DONE`) is computed strictly on the server from completed steps.
 
-## Features (Planned — Phases 2–3)
-- View all releases with name, due date/time, derived status badge, and checklist progress (`X / 8`).
-- Create a release with required name, required due date/time, and optional additional information.
-- View a release's 8-step predefined checklist and toggle steps on/off with live PostgreSQL persistence and automatic status updates.
-- Edit and save additional remarks/information for any release.
-- Delete releases from the listing or detail view.
-- Responsive layout across desktop, tablet, and mobile viewports.
+---
+
+## Features
+- **Release Listing**: View all releases with formatted due date/time, server-derived status badge (`Planned`, `Ongoing`, `Done`), checklist progress bar (`X / 8`), View, and Delete actions.
+- **Create Release**: Modal form validating required release name (`1–255` chars), required due date/time, and optional additional remarks.
+- **Interactive 8-Step Checklist**: Check/uncheck canonical steps with optimistic UI updates, PostgreSQL persistence, and automatic server-side status transitions (`0` -> `PLANNED`, `1..7` -> `ONGOING`, `8` -> `DONE`).
+- **Additional Remarks Editor**: Update and save release-specific notes/tasks persisted in PostgreSQL.
+- **Delete Release**: Delete releases from either the listing or detail view with confirmation dialog.
+- **Responsive UI**: Structured table on desktop (`>= md`) and touch-friendly stacked cards on mobile/tablet (`< md`).
+
+---
 
 ## Technology Stack
-- **Frontend**: React, Vite, JavaScript, Tailwind CSS, Apollo Client
-- **Backend**: Node.js, Express, Apollo Server, GraphQL
-- **Database**: PostgreSQL, Prisma ORM, Prisma Migrations
-- **Testing**: Vitest (unit & API integration), Grafana k6 (load testing)
-- **Infrastructure**: Docker, Docker Compose
-- **Deployment Target**: Vercel (Frontend), Render (API), Neon (PostgreSQL)
+- **Frontend**: React 18, Vite 6, JavaScript (ESM), Tailwind CSS 4, Apollo Client 3, Lucide Icons
+- **Backend**: Node.js 24, Express 4, Apollo Server 4, GraphQL 16, Compression, CORS
+- **Database**: PostgreSQL 18 (Neon), Prisma ORM 6, Prisma Migrations
+- **Testing & Performance**: Vitest, Supertest, Grafana k6 (`v2.4.0`)
+- **Infrastructure & Deployment**: Docker, Docker Compose, Render (`render.yaml`), Vercel (`client/vercel.json`)
 
-## Architecture & Documentation
-All technical decisions, contracts, and plans are tracked in `docs/`:
-- [AGENTS.md](./AGENTS.md) — AI engineering rules & invariants
-- [docs/PRD.md](./docs/PRD.md) — Product requirements & business rules
-- [docs/ARCHITECTURE.md](./docs/ARCHITECTURE.md) — System architecture, Prisma model, & GraphQL contract
-- [docs/DESIGN.md](./docs/DESIGN.md) — UI/UX & responsive design specification
-- [docs/IMPLEMENTATION_PLAN.md](./docs/IMPLEMENTATION_PLAN.md) — Phased implementation roadmap
-- [docs/PROGRESS.md](./docs/PROGRESS.md) — Live engineering progress log
-- [docs/DECISIONS.md](./docs/DECISIONS.md) — Architecture Decision Records
-- [docs/PERFORMANCE_PLAN.md](./docs/PERFORMANCE_PLAN.md) — k6 load testing & optimization plan
+---
 
-## Current Workspace Structure
+## Architecture Decisions
+Key technical decisions (documented in full in [docs/DECISIONS.md](./docs/DECISIONS.md)):
+1. **Single-Table PostgreSQL Schema**: Persist only `releases` (`Release` model); keep the 8 canonical steps in [server/src/domain/checklist.js](./server/src/domain/checklist.js) with no separate `Step` table.
+2. **Server-Derived Status Only**: `status` is never persisted in PostgreSQL or accepted in GraphQL inputs; `calculateReleaseStatus()` derives it deterministically from `completedSteps`.
+3. **Layered Backend**: Thin GraphQL resolvers (`server/src/graphql/resolvers.js`) -> validation & domain orchestration (`server/src/services/releaseService.js`) -> single-query atomic PostgreSQL operations (`server/src/repositories/releaseRepository.js`).
+4. **Neon over Render Free Postgres**: Neon Free Tier provides Postgres 18 with instant branching (`main` + `dev`) and no 30-day expiration (unlike Render's free Postgres).
+
+---
+
+## Repository Structure
 ```text
 .
-├── AGENTS.md
+├── AGENTS.md                        # Antigravity engineering rules & invariants
 ├── README.md
-├── .agents/
-│   └── skills/
-│       ├── documentation-sync/SKILL.md
-│       ├── implement-phase/SKILL.md
-│       ├── performance-testing/SKILL.md
-│       ├── project-orientation/SKILL.md
-│       └── test-and-verify/SKILL.md
-└── docs/
-    ├── ARCHITECTURE.md
-    ├── DECISIONS.md
-    ├── DESIGN.md
-    ├── IMPLEMENTATION_PLAN.md
-    ├── PERFORMANCE_PLAN.md
-    ├── PRD.md
-    └── PROGRESS.md
+├── package.json
+├── docker-compose.yaml              # Local PostgreSQL 18 + API containers
+├── render.yaml                      # Render Web Service blueprint
+├── .env.example
+├── .agents/skills/                  # Antigravity workspace skills
+├── docs/                            # PRD, Architecture, Design, Plan, Progress, ADRs, Perf
+├── client/                          # React + Vite + Tailwind + Apollo Client SPA
+│   ├── vercel.json
+│   └── src/
+├── server/                          # Express + Apollo Server + Prisma GraphQL API
+│   ├── Dockerfile
+│   ├── prisma/
+│   │   ├── schema.prisma
+│   │   ├── seed.js
+│   │   └── migrations/
+│   ├── src/
+│   │   ├── app.js
+│   │   ├── index.js
+│   │   ├── db/prisma.js
+│   │   ├── domain/checklist.js
+│   │   ├── graphql/
+│   │   ├── repositories/releaseRepository.js
+│   │   └── services/releaseService.js
+│   └── tests/
+│       ├── checklist.test.js
+│       └── releaseApi.test.js
+└── tests/
+    └── perf/load-test.js            # k6 concurrency load test script
 ```
-*(Application directories `client/`, `server/`, `tests/`, Docker files, and `.env.example` will be added starting in Phase 2.)*
 
-## Prerequisites, Setup, Docker, GraphQL, Testing, Deployment & Performance
-*Sections for local setup, Docker commands, GraphQL query/mutation examples, test commands, verified deployment URLs, performance comparison table, and demo video link will be populated as Phases 2–7 are implemented and verified.*
+---
+
+## Prerequisites
+- **Node.js** `>= 20` (tested on `v24.11.1`) and **npm**
+- **PostgreSQL** (`>= 16`, tested on PostgreSQL `18` / Neon)
+- **Docker & Docker Compose** (optional, for containerized local run)
+- **Grafana k6** (optional, for load testing)
+
+---
+
+## Environment Variables
+Copy `.env.example` values into `server/.env` and `client/.env`:
+
+**`server/.env`**:
+```env
+DATABASE_URL="postgresql://user:password@host:5432/releasecheck?sslmode=require"
+DIRECT_URL="postgresql://user:password@host:5432/releasecheck?sslmode=require"
+PORT=4000
+NODE_ENV=development
+CORS_ORIGIN="http://localhost:5173"
+```
+
+**`client/.env`**:
+```env
+VITE_GRAPHQL_URL="http://localhost:4000/graphql"
+```
+
+---
+
+## Local Setup Instructions
+
+1. **Install dependencies**:
+   ```bash
+   npm --prefix server install
+   npm --prefix client install
+   ```
+2. **Apply Prisma migrations & generate client**:
+   ```bash
+   cd server
+   npx prisma migrate deploy
+   npx prisma generate
+   ```
+3. **(Optional) Seed sample releases**:
+   ```bash
+   node server/prisma/seed.js
+   ```
+4. **Start backend & frontend in separate terminals**:
+   ```bash
+   npm run dev:server
+   npm run dev:client
+   ```
+   - Backend API: `http://localhost:4000/graphql` (health check: `http://localhost:4000/health`)
+   - Frontend SPA: `http://localhost:5173`
+
+---
+
+## Docker Instructions
+`server/Dockerfile` and `docker-compose.yaml` configure a local PostgreSQL 18 container (`db`) with healthchecks and the Express/Apollo API container (`api`) that runs `npx prisma migrate deploy` on startup:
+
+```bash
+docker compose up --build
+```
+- API will be exposed on `http://localhost:4000/graphql` and PostgreSQL on `localhost:5432`.
+- *(Note: Docker Desktop was not installed in this Windows test environment, so `docker compose up --build` has not been executed locally.)*
+
+---
+
+## Database Schema
+Single table `releases` defined in [server/prisma/schema.prisma](./server/prisma/schema.prisma):
+- `id`: `UUID` (PK, auto-generated)
+- `name`: `VARCHAR(255)` (NOT NULL)
+- `due_date`: `TIMESTAMPTZ(6)` (NOT NULL)
+- `additional_info`: `TEXT` (nullable)
+- `completed_steps`: `JSONB` (NOT NULL, default `[]`)
+- `created_at`: `TIMESTAMPTZ(6)`
+- `updated_at`: `TIMESTAMPTZ(6)`
+- Composite index: `idx_releases_due_created` on `(due_date ASC, created_at DESC)`
+
+---
+
+## GraphQL API Reference
+- **Endpoint**: `POST /graphql` (Health endpoint: `GET /health`)
+
+### Queries
+```graphql
+query GetChecklistSteps {
+  checklistSteps {
+    id
+    title
+    order
+  }
+}
+
+query GetReleases {
+  releases {
+    id
+    name
+    dueDate
+    status
+    additionalInfo
+    completedSteps
+    completedCount
+    totalSteps
+    createdAt
+    updatedAt
+  }
+}
+
+query GetRelease($id: ID!) {
+  release(id: $id) {
+    id
+    name
+    dueDate
+    status
+    additionalInfo
+    completedSteps
+    completedCount
+    totalSteps
+  }
+}
+```
+
+### Mutations
+```graphql
+mutation CreateRelease($input: CreateReleaseInput!) {
+  createRelease(input: $input) {
+    id
+    name
+    dueDate
+    status
+    completedCount
+    totalSteps
+  }
+}
+
+mutation SetReleaseStepCompletion($releaseId: ID!, $stepId: ID!, $completed: Boolean!) {
+  setReleaseStepCompletion(releaseId: $releaseId, stepId: $stepId, completed: $completed) {
+    id
+    status
+    completedSteps
+    completedCount
+  }
+}
+
+mutation UpdateReleaseAdditionalInfo($id: ID!, $additionalInfo: String) {
+  updateReleaseAdditionalInfo(id: $id, additionalInfo: $additionalInfo) {
+    id
+    additionalInfo
+  }
+}
+
+mutation DeleteRelease($id: ID!) {
+  deleteRelease(id: $id)
+}
+```
+
+---
+
+## Testing Instructions
+Run unit tests (checklist domain + status transitions) and GraphQL API integration tests (against PostgreSQL):
+```bash
+npm test
+```
+Latest verified run (`2026-11-29`, after final optimization edits):
+- **Test Files**: `2 passed (2)` (`tests/checklist.test.js`, `tests/releaseApi.test.js`)
+- **Tests**: `11 passed (11)` (`4.58s`)
+- **Frontend Production Build** (`npm run build:client`): `vite build` succeeded in `3.64s`.
+
+---
+
+## Deployment Status
+- **Database (Neon PostgreSQL 18)**: Provisioned (`ReleaseCheck`, `aws-ap-southeast-1`), migrated, and seeded on `main` branch.
+- **Backend API (Render)**: Blueprint ready in [render.yaml](./render.yaml) — *awaiting Render deployment*.
+- **Frontend SPA (Vercel)**: SPA rewrite configured in [client/vercel.json](./client/vercel.json) — *awaiting Vercel deployment*.
+- **GitHub Repository**: *Awaiting remote repository URL & push*.
+
+---
+
+## Performance Comparison (k6 Load Testing)
+Executed with Grafana `k6 v2.4.0` running [tests/perf/load-test.js](./tests/perf/load-test.js) (`releases` list + `release(id)` detail + `setReleaseStepCompletion` toggle per iteration) against the Express/Apollo server connected to Neon PostgreSQL 18 (`dev` branch, `0.25 CU`). Full stepped tables (`10`–`300` VUs) are recorded in [docs/PERFORMANCE_PLAN.md](./docs/PERFORMANCE_PLAN.md).
+
+- **Root Cause Found**: Baseline (`ef131ac`) performed 2 sequential DB round-trips (`findUnique` + `update`) per mutation over WAN TLS, lacked a composite sort index, and used Prisma's default connection pool size—causing severe queuing at `50 VUs` (`p95 = 1,418.4 ms`) and `100 VUs` (`p95 = 6,516.0 ms`).
+- **Optimizations Applied (`375a625`)**: Single-round-trip atomic `UPDATE ... RETURNING` / `DELETE ... RETURNING` SQL queries, Prisma `connection_limit=25` pool tuning, and composite index `idx_releases_due_created`.
+
+| Metric | Baseline (`ef131ac`) | Optimized (`375a625`) |
+|---|---|---|
+| Sustainable concurrency (`p95 < 500ms`) | 25 VUs | **200 VUs** |
+| Peak throughput | 84.95 req/s (@ 25 VUs) | **561.31 req/s** (@ 200 VUs) |
+| Throughput @ 100 VUs | 58.67 req/s | **560.69 req/s** |
+| p95 latency @ 50 VUs | 1,418.4 ms | **95.4 ms** |
+| p95 latency @ 100 VUs | 6,516.0 ms | **200.0 ms** |
+| Error rate | 0.00% | **0.00%** |
+
+---
+
+## Known Limitations
+- Render Free Web Service spins down after 15 minutes of inactivity (~1 min cold start).
+- Neon Free Tier computes scale to zero after 5 minutes of inactivity (sub-second wake-up).
+- Docker Compose runtime and Chrome DevTools automated UI session were not run locally due to missing Docker Desktop and disabled Chrome remote debugging port on the host machine.
+
+## Demo Video
+*Pending recording after live Render/Vercel deployment.*

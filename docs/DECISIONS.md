@@ -56,3 +56,16 @@
   - **Render Free Web Service**: 512 MB RAM, 0.1 CPU, 750 hrs/mo; caveat: spins down after 15 min idle (~1 min cold start) — acceptable for assignment demo if warmed up beforehand.
   - **Vercel Hobby Tier**: 100 GB bandwidth/mo, 1M CDN requests/mo, SPA rewrite via `vercel.json` (non-commercial evaluation use).
 - **Evidence**: Web search verification against Render, Neon, and Vercel limits + active `Neon:list_projects` MCP check on 2026-11-29.
+
+---
+
+## ADR-007: Performance Optimization (Atomic SQL Mutations, Pool Tuning, Composite Index)
+- **Context**: Baseline `k6` concurrency testing (`ef131ac`) against Neon Postgres 18 (`0.25 CU`) showed peak throughput of `84.95 req/s` at `25 VUs` and breaking-point degradation at `50 VUs` (`p95 = 1,418.4 ms`) and `100 VUs` (`p95 = 6,516.0 ms`, `58.67 req/s`).
+- **Decision**:
+  1. Replace 2-query `findById` + `update` mutations with single-round-trip atomic `UPDATE ... RETURNING` PostgreSQL JSONB queries (`toggleStepAtomic`, `updateAdditionalInfo`) and `DELETE ... RETURNING` (`deleteById`).
+  2. Configure Prisma `connection_limit=25` and `pool_timeout=15` to leverage Neon PgBouncer pooling.
+  3. Add composite index `idx_releases_due_created` on `(due_date, created_at DESC)`.
+- **Alternatives Considered**: In-memory read caching (rejected as primary fix because it introduces multi-instance cache invalidation complexity on horizontal scaling; stateless SQL/pool fixes scale across instances).
+- **Consequences**: Sustainable concurrency increased `8x` (`25 VUs` -> `200 VUs`), peak throughput rose `6.61x` (`84.95` -> `561.31 req/s`), and `100 VU` `p95` latency dropped `32.58x` (`6,516.0 ms` -> `200.0 ms`) with `0.00%` error rate.
+- **Evidence**: Captured `k6 v2.4.0` JSON summaries (`baseline-*.json` vs `opt1-*.json`) documented in `docs/PERFORMANCE_PLAN.md`.
+
