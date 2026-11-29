@@ -36,8 +36,9 @@
 - `k6` load tests: Full baseline vs optimized numbers recorded in [docs/PERFORMANCE_PLAN.md](./PERFORMANCE_PLAN.md).
 
 ## Deployment Status
+- **GitHub Repository**: Pushed `main` to `https://github.com/shiv2240/Cactro-Interview-29-11-2026`.
 - **Neon PostgreSQL (`main` branch)**: Provisioned, migrated (`2` migrations), and seeded (`3` releases).
-- **GitHub / Render / Vercel**: Pending remote push & provider deployment.
+- **Render / Vercel**: Awaiting user dashboard deployment.
 
 ## Next Recommended Action
 1. Create an empty GitHub repository and provide its remote URL (or push `main`), then deploy `render.yaml` on Render and `client/` on Vercel.

@@ -240,10 +240,10 @@ Latest verified run (`2026-11-29`, after final optimization edits):
 ---
 
 ## Deployment Status
+- **GitHub Repository**: https://github.com/shiv2240/Cactro-Interview-29-11-2026
 - **Database (Neon PostgreSQL 18)**: Provisioned (`ReleaseCheck`, `aws-ap-southeast-1`), migrated, and seeded on `main` branch.
 - **Backend API (Render)**: Blueprint ready in [render.yaml](./render.yaml) — *awaiting Render deployment*.
 - **Frontend SPA (Vercel)**: SPA rewrite configured in [client/vercel.json](./client/vercel.json) — *awaiting Vercel deployment*.
-- **GitHub Repository**: *Awaiting remote repository URL & push*.
 
 ---
 
